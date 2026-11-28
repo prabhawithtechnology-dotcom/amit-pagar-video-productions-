@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amit Pagar – Production Desk</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#10243A"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--o:#F58220;--b:#1769AA;--n:#10243A;--bg:#F5F7FA;--c:#fff;--t:#10243A;--m:#64748b;--l:#e2e8f0}
+body.dk{--bg:#0b1523;--c:#13243a;--t:#e8eefc;--m:#94a3b8;--l:#244061}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:var(--bg);color:var(--t)}
+header{background:var(--n);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header b{font-size:16px}header small{display:block;color:#cbd5e1}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:var(--c);border-bottom:1px solid var(--l)}
+nav button{white-space:nowrap;border:0;background:none;color:var(--t);padding:8px 12px;border-radius:8px;font-size:14px}
+nav button.on{background:var(--b);color:#fff}
+main{padding:12px;max-width:1100px;margin:auto;min-height:70vh}
+.card{background:var(--c);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0001}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.st{background:var(--c);border-left:4px solid var(--o);border-radius:10px;padding:10px}.st.b{border-color:var(--b)}.st b{font-size:24px;display:block}
+h3{margin:0 0 10px;font-size:16px}
+input,select,button{font:inherit}input,select{width:100%;padding:8px;border:1px solid var(--l);border-radius:8px;background:var(--bg);color:var(--t)}
+label{font-size:12px;color:var(--m);display:block;margin:4px 0 2px}.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.btn{background:var(--o);color:#fff;border:0;padding:9px 16px;border-radius:8px;font-weight:600;cursor:pointer}.btn.b{background:var(--b)}.btn.g{background:var(--l);color:var(--t)}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px 6px;border-bottom:1px solid var(--l);text-align:left;white-space:nowrap}th{color:var(--m)}
+.rem{background:#fff4e8;border:1px solid var(--o);color:#8a4a00;padding:8px;border-radius:8px;margin-bottom:6px;font-size:14px;white-space:normal}
+.bar{height:8px;background:var(--l);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--o)}
+.tag{padding:2px 8px;border-radius:10px;font-size:12px;background:var(--l)}.bad{color:#dc2626}
+@media print{header,nav,footer,.btn,select,input{display:none}}footer{text-align:center;color:var(--m);font-size:12px;padding:14px}.lg{max-width:380px;margin:40px auto}
+</style></head><body><div id="app"></div>
+<footer>Developed with ❤️ by PrabhaWith Technology · prabhawithtechnology@gmail.com</footer>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signOut,createUserWithEmailAndPassword,sendPasswordResetEmail}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,collection,doc,addDoc,setDoc,getDoc,updateDoc,onSnapshot,query,where,serverTimestamp,arrayUnion,Timestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const cfg={apiKey:"AIzaSyDHFrJsYGUThbyagdeawnTZn8ANiE9NiA",authDomain:"amit-pagar.firebaseapp.com",projectId:"amit-pagar",storageBucket:"amit-pagar.firebasestorage.app",messagingSenderId:"524969008784",appId:"1:524969008784:web:9ba0b339ded710ad8a4215",measurementId:"G-CB400RVGZE"};
+const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
+const $=s=>document.querySelector(s),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())},ym=()=>today().slice(0,7);
+const ts=t=>t&&t.toDate?t.toDate():null,tm=t=>{const d=ts(t);return d?pad(d.getHours())+':'+pad(d.getMinutes()):'-'};
+const opt=a=>a.map(x=>[x,x]);
+const PL=['Instagram','Facebook','YouTube Shorts','YouTube','WhatsApp','LinkedIn','X (Twitter)','Other'];
+const RS=['Editing','Internal Review','Submitted to Client','Revision Requested','Approved','Delivered','Published'],AS=['Editing','Internal Review','Delivered'];
+const PS=['New Request','Project Assigned','Script / Planning','Editing In Progress','Internal Review','Submitted to Client','Client Approval Pending','Revision Requested','Approved','Delivered','Scheduled for Publishing','Published','Completed'];
+let me=null,D={clients:[],projects:[],reels:[],users:[],att:[]},un=[],view='dash',sess=null,period=1,q='',cf='',ct='',cur=null;
+const isA=()=>me&&me.role=='admin',byId=(a,i)=>a.find(x=>x.id==i)||{};
+const log=m=>addDoc(collection(db,'activity_logs'),{uid:me.uid,name:me.name,msg:m,at:serverTimestamp()}).catch(()=>{});
+const listen=(k,q)=>un.push(onSnapshot(q,s=>{D[k]=s.docs.map(d=>({id:d.id,...d.data()}));rr()},e=>console.error(k,e)));
+const rr=()=>{if(!/INPUT|SELECT/.test(document.activeElement.tagName))render()};
+const FM={};
+function form(k,fs,fn,btn='Save'){FM[k]={fs,fn};return`<div class="card"><div class="f">${fs.map(f=>`<div><label>${f[1]}</label>${f[2]=='sel'?`<select id="${k}_${f[0]}">${f[3].map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>`:`<input id="${k}_${f[0]}" type="${f[2]}">`}</div>`).join('')}</div><p><button class="btn" onclick="sub('${k}')">${btn}</button></p></div>`}
+window.sub=async k=>{const{fs,fn}=FM[k],o={};fs.forEach(f=>o[f[0]]=document.getElementById(k+'_'+f[0]).value.trim());try{await fn(o);document.activeElement.blur();render()}catch(e){alert(e.message)}};
+const tbl=(h,r)=>`<div class="tw"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}">काही नाही</td></tr>`}</table></div>`;
+const link=u=>/^https?:\/\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">Open</a>`:'-';
+
+// ---- auth ----
+window.doLogin=async()=>{try{await signInWithEmailAndPassword(auth,$('#e').value,$('#p').value)}catch(e){$('#er').textContent=e.message}};
+window.gLogin=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){$('#er').textContent=e.message}};
+window.reset=async()=>{try{await sendPasswordResetEmail(auth,$('#e').value);$('#er').textContent='Reset email पाठवला'}catch(e){$('#er').textContent=e.message}};
+window.logout=async()=>{try{if(sess)await updateDoc(doc(db,'attendance',sess),{logoutAt:serverTimestamp()})}catch(e){}sess=null;sessionStorage.removeItem('sess');await signOut(auth)};
+onAuthStateChanged(auth,async u=>{un.forEach(f=>f());un=[];me=null;
+ if(!u){return render()}
+ try{const a=await getDoc(doc(db,'admins',u.uid));
+  if(a.exists())me={uid:u.uid,name:u.displayName||u.email,role:'admin'};
+  else{const s=await getDoc(doc(db,'users',u.uid));
+   if(s.exists()&&s.data().active&&['assistant','client'].includes(s.data().role))me={uid:u.uid,name:s.data().name,role:s.data().role=='client'?'client':'asst',cid:s.data().cid}}
+ }catch(e){console.error(e)}
+ if(!me){alert('या account ला access नाही. Admin ला संपर्क करा.');return signOut(auth)}
+ const C=collection;if(me.role=='client'){const g=await getDoc(doc(db,'clients',me.cid));D.clients=g.exists()?[{id:g.id,...g.data()}]:[];listen('reels',query(C(db,'reels'),where('cid','==',me.cid)));render();return}
+ listen('clients',C(db,'clients'));
+ if(isA()){['projects','reels','users'].forEach(k=>listen(k,C(db,k)));listen('att',C(db,'attendance'));listen('logs',C(db,'activity_logs'))}
+ else{listen('projects',query(C(db,'projects'),where('asst','==',me.uid)));listen('reels',query(C(db,'reels'),where('by','==',me.uid)));listen('att',query(C(db,'attendance'),where('uid','==',me.uid)));
+  sess=sessionStorage.getItem('sess');
+  if(!sess){const r=await addDoc(C(db,'attendance'),{uid:me.uid,name:me.name,date:today(),loginAt:serverTimestamp(),logoutAt:null});sess=r.id;sessionStorage.setItem('sess',sess)}}
+ render()});
+
+// ---- views ----
+function render(){const A=$('#app');
+ if(!me){A.innerHTML=`<div class="card lg"><h3>🎬 Amit Pagar – Production Desk</h3><label>Email</label><input id="e" type="email"><label>Password</label><input id="p" type="password"><p id="er" class="bad"></p><button class="btn" style="width:100%" onclick="doLogin()">Login</button><p><button class="btn b" style="width:100%" onclick="gLogin()">Google Sign-In</button></p><a href="#" onclick="reset();return false">Password विसरलात?</a></div>`;return}
+ let T=[['dash','Dashboard'],['reels',me.role=='client'?'My Reels':'Reels'],['projects','Projects'],['clients','Clients']];if(me.role=='client')T=T.slice(0,2);else if(isA())T.push(['team','Assistants'],['att','Attendance'],['cal','Calendar'],['rep','Reports'],['notif','Notifications']);else T.push(['att','Attendance'],['notif','Notifications']);
+ A.innerHTML=`<header><div><b>Production Desk</b><small>${esc(me.name)} · ${isA()?'Admin':me.role=='client'?'Client':'Assistant'}</small></div><span><button class="btn g" onclick="document.body.classList.toggle('dk')">◐</button> <button class="btn" onclick="logout()">Logout</button></span></header><nav>${T.map(t=>`<button class="${view==t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('')}</nav><main>${V[view]()}</main>`}
+window.go=v=>{view=v;render()};
+const done=c=>D.reels.filter(r=>r.cid==c.id&&['Delivered','Published'].includes(r.st)&&(r.deliv||r.pub||'').slice(0,7)==ym()).length;
+const rems=()=>{const o=[],t=today();
+ D.clients.filter(c=>c.status!='Inactive').forEach(c=>{const d=done(c);if(d<c.target)o.push(`<b>${esc(c.name)}</b> – या महिन्यात ${c.target} पैकी फक्त ${d} reels पूर्ण. ${c.target-d} बाकी.`);if(c.expiry&&c.expiry<=new Date(Date.now()+15*864e5).toISOString().slice(0,10))o.push(`<b>${esc(c.name)}</b> – package ${c.expiry} ला संपतोय.`)});
+ D.projects.filter(p=>p.deadline&&p.deadline<t&&!['Completed','Published','Delivered'].includes(p.status)).forEach(p=>o.push(`Overdue project: <b>${esc(p.title)}</b> (${p.deadline})`));
+ D.reels.filter(r=>r.st=='Submitted to Client').forEach(r=>o.push(`Client approval pending: <b>${esc(r.title)}</b>`));
+ return o.map(x=>`<div class="rem">⚠️ ${x}</div>`).join('')||'सर्व ठीक ✅'};
+const V={
+dash(){if(me.role=='client')return cdash();const R=D.reels,m=ym(),mine=R.filter(r=>(r.made||'').slice(0,7)==m),n=x=>R.filter(r=>x.includes(r.st)).length;
+ const st=[['Active Clients',D.clients.filter(c=>c.status!='Inactive').length],['Projects',D.projects.length],['Reels बनवल्या',R.length],['या महिन्यात',mine.length],['Published',n(['Published'])],['Approval pending',n(['Submitted to Client'])],['Editing',n(['Editing','Revision Requested'])],['Delivery pending',n(['Approved'])]];
+ if(isA())st.push(['Active Assistants',D.users.filter(u=>u.active).length],['आज Present',new Set(D.att.filter(a=>a.date==today()).map(a=>a.uid)).size]);
+ const tg=D.clients.reduce((a,c)=>a+(+c.target||0),0),dn=D.clients.reduce((a,c)=>a+done(c),0),p=tg?Math.min(100,Math.round(dn/tg*100)):0;
+ return`<div class="grid">${st.map((s,i)=>`<div class="st ${i%2?'b':''}"><b>${s[1]}</b>${s[0]}</div>`).join('')}</div><div class="card"><h3>Monthly Target: ${dn}/${tg} (${p}%)</h3><div class="bar"><i style="width:${p}%"></i></div></div><div class="card"><h3>🔔 Reminders</h3>${rems()}</div>${charts()}`},
+clients(){return(isA()?form('nc',[['name','Client / Brand','text'],['phone','Phone','tel'],['email','Email','email'],['pkg','Package नाव','text'],['months','Duration (महिने)','sel',opt(['1','3','6','9','12'])],['target','Reels / महिना','number'],['start','Start','date'],['pay','Payment','sel',opt(['Pending','Partial','Paid'])],['expiry','Expiry','date']],async o=>{if(!o.name)throw Error('नाव लिहा');await addDoc(collection(db,'clients'),{...o,target:+o.target||4,status:'Active',createdAt:serverTimestamp()});log('Client added: '+o.name)},'Client जोडा')+form('ncl',[['cid','Client login साठी Client','sel',D.clients.map(c=>[c.id,c.name])],['email','Client Email','email'],['pw','Password (6+)','text']],async o=>{if(!o.cid||!o.email||o.pw.length<6)throw Error('सर्व माहिती भरा');const s=initializeApp(cfg,'sec'+Date.now()),a=getAuth(s),c=await createUserWithEmailAndPassword(a,o.email,o.pw);await signOut(a);await setDoc(doc(db,'users',c.user.uid),{name:byId(D.clients,o.cid).name,email:o.email,role:'client',cid:o.cid,active:true,joined:today()});log('Client login: '+o.email)},'Client login बनवा'):'')+
+ `<div class="card"><h3>Clients</h3>${tbl(['Client','Phone','Package','या महिन्यात','Remaining','Expiry','Reels (एकूण)'],D.clients.map(c=>{const d=done(c);return[`<a href="#" onclick="cp('${c.id}');return false">${esc(c.name)}</a>`,esc(c.phone),esc(c.pkg),d+'/'+c.target,Math.max(0,c.target-d),c.expiry||'-',D.reels.filter(r=>r.cid==c.id).length]}))}</div>`},
+projects(){const as=D.users.filter(u=>u.active).map(u=>[u.id,u.name]);
+ return(isA()?form('np',[['title','Project Title','text'],['cid','Client','sel',D.clients.map(c=>[c.id,c.name])],['asst','Assistant','sel',as],['deadline','Deadline','date'],['prio','Priority','sel',opt(['Low','Medium','High','Urgent'])],['desc','Instructions','text']],async o=>{if(!o.title||!o.cid||!o.asst)throw Error('Title, Client, Assistant आवश्यक');await addDoc(collection(db,'projects'),{...o,cname:byId(D.clients,o.cid).name,aname:byId(D.users,o.asst).name,status:'New Request',by:me.name,createdAt:serverTimestamp()});log('Project: '+o.title)},'Project बनवा'):'')+
+ `<div class="card"><h3>Projects</h3>${tbl(['Title','Client','Assistant','Deadline','Priority','Status'],D.projects.map(p=>[esc(p.title),esc(p.cname),esc(p.aname),p.deadline||'-',esc(p.prio),`<select onchange="pst('${p.id}',this.value)">${PS.map(s=>`<option ${s==p.status?'selected':''}>${s}</option>`).join('')}</select>`]))}</div>`},
+reels(){if(me.role=='client')return creels();const as=isA()?[[me.uid,me.name],...D.users.filter(u=>u.active).map(u=>[u.id,u.name])]:[[me.uid,me.name]];
+ const rows=D.reels.filter(r=>!q||(r.title+' '+r.cname+' '+r.byName+' '+r.st).toLowerCase().includes(q)).sort((a,b)=>(b.made||'').localeCompare(a.made||''));
+ return `<div class="card"><input placeholder="🔍 Search reels..." value="${esc(q)}" onchange="q=this.value.toLowerCase();render()"></div>`+form('nr',[['title','Reel Title','text'],['cid','Client','sel',D.clients.map(c=>[c.id,c.name])],['pid','Project','sel',[['','-'],...D.projects.map(p=>[p.id,p.title])]],['by','Editor','sel',as],['st','Status','sel',opt(isA()?RS:['Editing','Internal Review'])],['pf','Platform','sel',[['','-'],...opt(PL)]],['url','Video Link','url'],['pd','Publish date','date']],async o=>{if(!o.title||!o.cid)throw Error('Title व Client आवश्यक');
+  const by=isA()?o.by:me.uid,t=today();await addDoc(collection(db,'reels'),{title:o.title,cid:o.cid,cname:byId(D.clients,o.cid).name,pid:o.pid,by,byName:by==me.uid?me.name:byId(D.users,by).name,st:o.st,made:t,deliv:o.st=='Delivered'?t:'',appr:'',pub:o.st=='Published'?(o.pd||t):'',rev:0,platforms:o.pf?[{p:o.pf,url:o.url,date:o.pd}]:[],history:[{st:o.st,by:me.name,at:Date.now()}],createdAt:serverTimestamp()});log('Reel: '+o.title)},'Reel जोडा')+
+ `<div class="card"><h3>Reels (${rows.length})</h3>${tbl(['Date','Title','Client','Editor','Status','Delivery','Approval','Publish','Platforms',''],rows.map(r=>[r.made,esc(r.title),esc(r.cname),esc(r.byName),`<select onchange="rst('${r.id}',this.value)">${(isA()?RS:AS).includes(r.st)?'':`<option selected>${r.st}</option>`}${(isA()?RS:AS).map(s=>`<option ${s==r.st?'selected':''}>${s}</option>`).join('')}</select>`,r.deliv||'-',r.appr||'-',r.pub||'-',(r.platforms||[]).map(x=>esc(x.p)+' '+link(x.url)).join(', ')||'-',`<button class="btn g" onclick="plat('${r.id}')">+ Platform</button>`]))}</div>`},
+team(){return form('na',[['name','नाव','text'],['email','Email','email'],['phone','Phone','tel'],['pw','Password (6+)','text']],async o=>{if(!o.name||!o.email||o.pw.length<6)throw Error('सर्व माहिती भरा');
+  const s=initializeApp(cfg,'sec'+Date.now()),a=getAuth(s),c=await createUserWithEmailAndPassword(a,o.email,o.pw);await signOut(a);
+  await setDoc(doc(db,'users',c.user.uid),{name:o.name,email:o.email,phone:o.phone,role:'assistant',active:true,joined:today()});log('Assistant: '+o.name)},'Assistant जोडा')+
+ `<div class="card"><h3>Assistants</h3>${tbl(['नाव','Email','Joined','Reels','Published','Status',''],D.users.map(u=>[esc(u.name),esc(u.email),u.joined||'-',D.reels.filter(r=>r.by==u.id).length,D.reels.filter(r=>r.by==u.id&&r.st=='Published').length,u.active?'Active':'Inactive',`<button class="btn g" onclick="tog('${u.id}',${!u.active})">${u.active?'Deactivate':'Reactivate'}</button>`]))}</div>`},
+att(){const rows=D.att.slice().sort((a,b)=>(b.date+tm(b.loginAt)).localeCompare(a.date+tm(a.loginAt)));
+ const pr=new Set(D.att.filter(a=>a.date==today()).map(a=>a.uid)),ab=D.users.filter(u=>u.active&&!pr.has(u.id));
+ return(isA()?`<div class="card"><h3>आज: ${pr.size} Present</h3>Absent: ${ab.map(u=>esc(u.name)).join(', ')||'कोणी नाही'}</div>`:'')+`<div class="card"><h3>Attendance (Login/Logout)</h3>${tbl(['नाव','तारीख','Login','Logout','Status'],rows.map(a=>[esc(a.name),a.date,tm(a.loginAt),tm(a.logoutAt),a.logoutAt?'Closed':(a.id==sess?'Active':'<span class="bad">Incomplete</span>'+(isA()?` <button class="btn g" onclick="fixOut('${a.id}','${a.date}')">Fix</button>`:''))]))}</div>`},
+rep(){const f=new Date();f.setMonth(f.getMonth()-period);const fs=cf||f.getFullYear()+'-'+pad(f.getMonth()+1)+'-'+pad(f.getDate()),R=D.reels.filter(r=>r.made>=fs&&(!ct||r.made<=ct));
+ const grp=(k)=>{const m={};R.forEach(r=>{const n=r[k];m[n]=m[n]||[0,0,0];m[n][0]++;if(r.appr)m[n][1]++;if(r.st=='Published')m[n][2]++});return Object.entries(m).map(([n,v])=>[esc(n),...v])};
+ return`<div class="card"><h3>Report</h3><select onchange="period=+this.value;render()">${[[1,'1 महिना'],[3,'3 महिने'],[6,'6 महिने'],[9,'9 महिने'],[12,'वार्षिक']].map(p=>`<option value="${p[0]}" ${p[0]==period?'selected':''}>${p[1]}</option>`).join('')}</select> <button class="btn b" onclick="csv()">CSV</button> <button class="btn b" onclick="print()">PDF / Print</button><div class="f"><div><label>From</label><input type="date" value="${cf}" onchange="cf=this.value;render()"></div><div><label>To</label><input type="date" value="${ct}" onchange="ct=this.value;render()"></div></div><p>${R.length} reels (${fs} पासून)</p>
+ <h3>Assistant नुसार</h3>${tbl(['Assistant','Created','Approved','Published'],grp('byName'))}<h3 style="margin-top:12px">Client नुसार</h3>${tbl(['Client','Created','Approved','Published'],grp('cname'))}</div>`}};
+const bars=(t,p)=>{const mx=Math.max(1,...p.map(x=>x[1]));return`<div class="card"><h3>${t}</h3>${p.map(x=>`<div style="display:flex;gap:6px;align-items:center;margin:4px 0;font-size:12px"><span style="width:90px;overflow:hidden;text-overflow:ellipsis">${esc(x[0])}</span><div class="bar" style="flex:1"><i style="width:${x[1]/mx*100}%"></i></div><b>${x[1]}</b></div>`).join('')}</div>`};
+function charts(){const mo=[];for(let i=5;i>=0;i--){const d=new Date();d.setMonth(d.getMonth()-i);const k=d.getFullYear()+'-'+pad(d.getMonth()+1);mo.push([k,D.reels.filter(r=>(r.made||'').slice(0,7)==k).length])}
+ const g=k=>{const m={};D.reels.forEach(r=>m[r[k]]=(m[r[k]]||0)+1);return Object.entries(m)};
+ const pb=[['Published',D.reels.filter(r=>r.st=='Published').length],['Pending',D.reels.filter(r=>r.st!='Published').length]];
+ return bars('Monthly Reel Production',mo)+(isA()?bars('Assistant नुसार',g('byName')):'')+bars('Client नुसार',g('cname'))+bars('Published vs Pending',pb)}
+V.notif=()=>`<div class="card"><h3>🔔 Notification Centre</h3>${rems()}</div>`+(isA()?`<div class="card"><h3>Activity Log</h3>${tbl(['वेळ','कोण','काय'],(D.logs||[]).slice().sort((a,b)=>(ts(b.at)||0)-(ts(a.at)||0)).slice(0,50).map(l=>[ts(l.at)?ts(l.at).toLocaleString():'-',esc(l.name),esc(l.msg)]))}</div>`:'');
+V.cal=()=>{const ev=[];D.reels.forEach(r=>{(r.platforms||[]).forEach(x=>ev.push([x.date||r.pub||'',r.title,x.p,r.cname,link(x.url)]));if(r.pub&&!(r.platforms||[]).length)ev.push([r.pub,r.title,'-',r.cname,'-'])});ev.sort((a,b)=>a[0].localeCompare(b[0]));
+ return`<div class="card"><h3>Publishing Calendar</h3>${tbl(['Date','Reel','Platform','Client','Link'],ev.map(e=>[e[0]||'-',esc(e[1]),esc(e[2]),esc(e[3]),e[4]]))}</div><div class="card"><h3>Package Expiry</h3>${tbl(['Client','Package','Expiry'],D.clients.filter(c=>c.expiry).sort((a,b)=>a.expiry.localeCompare(b.expiry)).map(c=>[esc(c.name),esc(c.pkg),c.expiry]))}</div>`};
+V.cprof=()=>{const c=byId(D.clients,cur),R=D.reels.filter(r=>r.cid==cur);return`<div class="card"><button class="btn g" onclick="go('clients')">← Back</button><h3>${esc(c.name)}</h3>Phone: ${esc(c.phone)} · Email: ${esc(c.email)}<br>Package: ${esc(c.pkg)} (${esc(c.months)} महिने) · Target ${c.target}/महिना · Payment: ${esc(c.pay)}<br>Start ${c.start||'-'} · Expiry ${c.expiry||'-'} · या महिन्यात ${done(c)}/${c.target}</div><div class="card"><h3>Reel, Approval व Publishing History</h3>${tbl(['Date','Reel','Status','Approval','Publish','Timeline'],R.map(r=>[r.made,esc(r.title),r.st,r.appr||'-',r.pub||'-',(r.history||[]).map(h=>esc(h.st)+(h.reason?' ('+esc(h.reason)+')':'')).join(' → ')]))}</div>`};
+function cdash(){const c=D.clients[0]||{},d=D.reels.filter(r=>['Delivered','Published'].includes(r.st)&&(r.deliv||r.pub||'').slice(0,7)==ym()).length,p=c.target?Math.min(100,Math.round(d/c.target*100)):0;
+ return`<div class="card"><h3>${esc(c.name)} – ${esc(c.pkg)}</h3>Monthly Target: ${d}/${c.target||0} (${p}%) · Expiry: ${c.expiry||'-'}<div class="bar"><i style="width:${p}%"></i></div></div>`+(D.reels.some(r=>r.st=='Submitted to Client')?'<div class="rem">⚠️ तुमच्या approval ची वाट पाहणाऱ्या reels आहेत – My Reels पहा.</div>':'')}
+function creels(){return`<div class="card"><h3>माझ्या Reels</h3>${tbl(['Title','Status','Delivery','Publish','Platforms','Action'],D.reels.map(r=>[esc(r.title),r.st,r.deliv||'-',r.pub||'-',(r.platforms||[]).map(x=>esc(x.p)+' '+link(x.url)).join(', ')||'-',r.st=='Submitted to Client'?`<button class="btn" onclick="cap('${r.id}')">Approve</button> <button class="btn g" onclick="crev('${r.id}')">Revision</button>`:'-']))}</div>`}
+window.cp=id=>{cur=id;view='cprof';render()};
+window.cap=id=>updateDoc(doc(db,'reels',id),{st:'Approved',appr:today(),history:arrayUnion({st:'Approved',by:me.name,at:Date.now()})}).catch(e=>alert(e.message));
+window.crev=id=>{const r=prompt('Revision चे कारण?');if(!r)return;updateDoc(doc(db,'reels',id),{st:'Revision Requested',rev:(byId(D.reels,id).rev||0)+1,history:arrayUnion({st:'Revision Requested',by:me.name,at:Date.now(),reason:r})}).catch(e=>alert(e.message))};
+window.fixOut=(id,d)=>{const t=prompt('Logout वेळ (HH:MM)');if(!/^\d\d:\d\d$/.test(t||''))return;updateDoc(doc(db,'attendance',id),{logoutAt:Timestamp.fromDate(new Date(d+'T'+t+':00')),correctedBy:me.name}).then(()=>log('Attendance corrected '+id+' → '+t)).catch(e=>alert(e.message))};
+window.pst=(id,s)=>updateDoc(doc(db,'projects',id),{status:s,updatedAt:serverTimestamp()}).catch(e=>alert(e.message));
+window.tog=(id,v)=>updateDoc(doc(db,'users',id),{active:v}).catch(e=>alert(e.message));
+window.rst=(id,s)=>{const r=byId(D.reels,id),t=today(),u={st:s,history:arrayUnion({st:s,by:me.name,at:Date.now()})};
+ if(s=='Delivered'&&!r.deliv)u.deliv=t;if(s=='Approved'&&!r.appr)u.appr=t;if(s=='Published'&&!r.pub)u.pub=t;if(s=='Revision Requested')u.rev=(r.rev||0)+1;
+ updateDoc(doc(db,'reels',id),u).then(()=>log(r.title+' → '+s)).catch(e=>alert(e.message))};
+window.plat=id=>{const p=prompt('Platform ('+PL.join(', ')+' किंवा custom नाव)');if(!p)return;const url=prompt('Video link paste करा')||'';updateDoc(doc(db,'reels',id),{platforms:arrayUnion({p,url,date:today()})}).catch(e=>alert(e.message))};
+window.csv=()=>{const f=new Date();f.setMonth(f.getMonth()-period);const fs=cf||f.toISOString().slice(0,10),q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+ const L=[['Date','Title','Client','Editor','Status','Delivery','Approval','Publish','Platforms'].join(',')];
+ D.reels.filter(r=>r.made>=fs&&(!ct||r.made<=ct)).forEach(r=>L.push([r.made,r.title,r.cname,r.byName,r.st,r.deliv,r.appr,r.pub,(r.platforms||[]).map(x=>x.p+' '+x.url).join(' | ')].map(q).join(',')));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L.join('\n')],{type:'text/csv'}));a.download='reels-report.csv';a.click()};
+render();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script></body></html>
