@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prabhawith Portal</title>
+<style>
+:root{--bg:#F5F8FC;--card:#fff;--tx:#082B59;--br:#d5dfec;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#07172e;--card:#0e2445;--tx:#eaf2ff;--br:#24406a}}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:560px;margin:auto;padding:16px}
+section,.row{background:var(--card);border:1px solid var(--br);border-radius:12px;padding:14px;margin:10px 0}
+input,select,button{box-sizing:border-box;width:100%;padding:11px;margin:5px 0;border-radius:8px;border:1px solid var(--br);font:inherit;background:var(--card);color:var(--tx)}
+button{background:#0875C9;color:#fff;border:0}
+label input{width:auto}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h2>Prabhawith Portal</h2>
+<p id="msg" role="status">Loading…</p>
+<section id="login" hidden>
+  <form id="lf">
+    <input name="email" type="email" placeholder="Email" required>
+    <input name="password" type="password" placeholder="Password" required>
+    <button>Login</button>
+  </form>
+  <button id="forgot">Forgot password</button>
+</section>
+<div id="app" hidden>
+  <section><b id="who"></b><div id="role"></div><button id="out">Logout</button></section>
+  <section id="admin" hidden>
+    <h3>Add user</h3>
+    <form id="uf">
+      <input name="name" placeholder="Name" required>
+      <input name="email" type="email" placeholder="Email" required>
+      <select name="role"><option value="employee">Employee</option><option value="sub">Sub-admin</option><option value="student">Student</option></select>
+      <select name="dept"><option value="">No department</option><option value="video">Video</option><option value="design">Design</option><option value="marketing">Marketing</option></select>
+      <label><input type="checkbox" name="head"> Department head</label>
+      <button>Create user</button>
+    </form>
+  </section>
+  <div id="list"></div>
+</div>
+</main>
+<script type="module">
+import { CONFIG } from '../js/config.js';
+const V = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-';
+const { initializeApp } = await import(V + 'app.js');
+const A = await import(V + 'auth.js');
+const F = await import(V + 'firestore.js');
+const app = initializeApp(CONFIG.firebase), auth = A.getAuth(app), db = F.getFirestore(app);
+const maker = A.getAuth(initializeApp(CONFIG.firebase, 'maker'));
+await A.setPersistence(maker, A.inMemoryPersistence);
+const $ = s => document.querySelector(s);
+const say = t => $('#msg').textContent = t;
+const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+let me;
+
+A.onAuthStateChanged(auth, async user => {
+  $('#app').hidden = true; $('#admin').hidden = true; $('#list').replaceChildren();
+  $('#login').hidden = !!user;
+  if (!user) return say('');
+  try {
+    const snap = await F.getDoc(F.doc(db, 'users', user.uid));
+    me = snap.data();
+    if (!me || me.active !== true) { await A.signOut(auth); return say('Account is not active. Contact the admin.'); }
+    say(''); $('#app').hidden = false;
+    $('#who').textContent = me.name;
+    $('#role').textContent = me.role + (me.dept ? ' · ' + me.dept : '');
+    $('#admin').hidden = me.role !== 'super';
+    await list();
+  } catch (e) { say('Error: ' + e.code); }
+});
+
+async function list() {
+  const users = F.collection(db, 'users');
+  let q;
+  if (me.role === 'super') q = users;
+  else if (me.role === 'sub' && me.depts?.length) q = F.query(users, F.where('dept', 'in', me.depts));
+  else return;
+  const snap = await F.getDocs(q);
+  $('#list').replaceChildren(...snap.docs.map(d => {
+    const u = d.data(), row = el('div', `${u.name} · ${u.role} ${u.dept || ''} · ${u.active ? 'Active' : 'Inactive'}`);
+    row.className = 'row';
+    if (me.role === 'super' && d.id !== auth.currentUser.uid) {
+      const b = el('button', u.active ? 'Deactivate' : 'Activate');
+      b.onclick = async () => {
+        try { await F.updateDoc(d.ref, { active: !u.active }); await list(); }
+        catch (e) { say('Error: ' + e.code); }
+      };
+      row.append(b);
+    }
+    return row;
+  }));
+}
+
+$('#lf').onsubmit = async e => {
+  e.preventDefault(); say('Signing in…');
+  const f = new FormData(e.target);
+  try { await A.signInWithEmailAndPassword(auth, f.get('email'), f.get('password')); }
+  catch { say('Wrong email or password.'); }
+};
+$('#forgot').onclick = async () => {
+  const email = $('#lf').elements.email.value;
+  if (!email) return say('Enter your email first.');
+  try { await A.sendPasswordResetEmail(auth, email); say('Reset link sent if the account exists.'); }
+  catch (e) { say('Error: ' + e.code); }
+};
+$('#out').onclick = () => A.signOut(auth);
+
+$('#uf').onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target, f = new FormData(form), btn = form.querySelector('button');
+  const role = f.get('role'), dept = f.get('dept'), email = f.get('email').trim();
+  if (role !== 'student' && !dept) return say('Select a department.');
+  btn.disabled = true; say('Creating…');
+  let created;
+  try {
+    created = (await A.createUserWithEmailAndPassword(maker, email, crypto.randomUUID() + 'Aa1!')).user;
+    await F.setDoc(F.doc(db, 'users', created.uid), {
+      name: f.get('name').trim(), email, role,
+      dept: role === 'student' ? '' : dept,
+      depts: role === 'sub' ? [dept] : [],
+      head: role === 'employee' && f.has('head'),
+      active: true
+    });
+  } catch (err) {
+    if (created) await A.deleteUser(created).catch(() => {});
+    btn.disabled = false; return say('Error: ' + err.code);
+  }
+  try {
+    await A.sendPasswordResetEmail(auth, email);
+    say('User created. Password setup email sent.');
+  } catch { say('User created, but the email failed. Ask them to use Forgot password.'); }
+  form.reset(); btn.disabled = false;
+  await A.signOut(maker); await list();
+};
+</script>
+</body>
+</html>
