@@ -37,16 +37,19 @@ label input{width:auto}
     <form id="uf">
       <input name="name" placeholder="Name" required>
       <input name="email" type="email" placeholder="Email" required>
-      <select name="role"><option value="assistant">Assistant</option><option value="client">Client</option></select>
+      <select name="role"><option value="assistant">Assistant</option><option value="client">Client</option><option value="sub">Sub-admin</option></select>
+      <select name="dept"><option value="video">Video</option><option value="design">Design</option><option value="video,design">Both (sub-admin only)</option></select>
       <input name="phone" type="tel" placeholder="Phone">
       <select name="cid"><option value="">Select client (for client login)</option></select>
       <button>Create user</button>
     </form>
   </section>
+  <div id="work"></div>
   <div id="list"></div>
 </div>
 </main>
 <script type="module">
+import { work } from './work.js';
 const cfg = {apiKey:"AIzaSyDHFrJsYGUThbyagdeawnTZn8ANiE9NiA",authDomain:"amit-pagar.firebaseapp.com",projectId:"amit-pagar",storageBucket:"amit-pagar.firebasestorage.app",messagingSenderId:"524969008784",appId:"1:524969008784:web:9ba0b339ded710ad8a4215",measurementId:"G-CB400RVGZE"};
 const V = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-';
 const { initializeApp } = await import(V + 'app.js');
@@ -61,7 +64,7 @@ const el = (tag, text) => Object.assign(document.createElement(tag), { textConte
 let me;
 
 A.onAuthStateChanged(auth, async user => {
-  $('#app').hidden = true; $('#admin').hidden = true; $('#list').replaceChildren();
+  $('#app').hidden = true; $('#admin').hidden = true; $('#list').replaceChildren(); $('#work').replaceChildren();
   $('#login').hidden = !!user;
   if (!user) return say('');
   try {
@@ -69,7 +72,7 @@ A.onAuthStateChanged(auth, async user => {
     if (admin.exists()) me = { role: 'admin', name: user.displayName || user.email };
     else {
       me = (await F.getDoc(F.doc(db, 'users', user.uid))).data();
-      if (!me || me.active !== true || !['assistant', 'client'].includes(me.role)) {
+      if (!me || me.active !== true || !['assistant', 'client', 'sub'].includes(me.role)) {
         await A.signOut(auth); return say('This account has no access. Contact the admin.');
       }
     }
@@ -78,6 +81,7 @@ A.onAuthStateChanged(auth, async user => {
     $('#role').textContent = me.role;
     $('#admin').hidden = me.role !== 'admin';
     if (me.role === 'admin') { await clients(); await list(); }
+    $('#work').replaceChildren(); await work(F, db, me, user.uid, $('#work'));
   } catch (e) { say('Error: ' + e.code); }
 });
 
@@ -122,6 +126,9 @@ $('#uf').onsubmit = async e => {
   const form = e.target, f = new FormData(form), btn = form.querySelector('button');
   const role = f.get('role'), cid = f.get('cid'), email = f.get('email').trim();
   if (role === 'client' && !cid) return say('Select a client.');
+  const dept = f.get('dept');
+  if (role === 'assistant' && dept.includes(',')) return say('Select one department.');
+  if (role === 'sub' && (await F.getDocs(F.query(F.collection(db, 'users'), F.where('role', '==', 'sub'), F.where('active', '==', true)))).size >= 3) return say('Only 3 sub-admins are allowed.');
   btn.disabled = true; say('Creating…');
   let created;
   try {
@@ -129,7 +136,9 @@ $('#uf').onsubmit = async e => {
     const now = new Date(), joined = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     await F.setDoc(F.doc(db, 'users', created.uid), {
       name: f.get('name').trim(), email, role, active: true, joined,
-      ...(role === 'client' ? { cid } : { phone: f.get('phone') })
+      ...(role === 'client' ? { cid } : { phone: f.get('phone') }),
+      ...(role === 'assistant' ? { dept } : {}),
+      ...(role === 'sub' ? { depts: dept.split(',') } : {})
     });
   } catch (err) {
     if (created) await A.deleteUser(created).catch(() => {});
