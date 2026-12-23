@@ -30,7 +30,7 @@ label{font-size:12px;color:var(--m);display:block;margin:4px 0 2px}.f{display:gr
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signOut,createUserWithEmailAndPassword,sendPasswordResetEmail}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import{getFirestore,collection,doc,addDoc,setDoc,getDoc,updateDoc,onSnapshot,query,where,serverTimestamp,arrayUnion,Timestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-const cfg={apiKey:"AIzaSyDHFrJsYGUThbyagdeawnTZn8ANiE9NiA",authDomain:"amit-pagar.firebaseapp.com",projectId:"amit-pagar",storageBucket:"amit-pagar.firebasestorage.app",messagingSenderId:"524969008784",appId:"1:524969008784:web:9ba0b339ded710ad8a4215",measurementId:"G-CB400RVGZE"};
+const cfg={apiKey:"AIzaSyDHfTrJsYGUThbyagdeawnTZn8ANiE9NiA",authDomain:"amit-pagar.firebaseapp.com",projectId:"amit-pagar",storageBucket:"amit-pagar.firebasestorage.app",messagingSenderId:"524969008784",appId:"1:524969008784:web:9ba0b339ded710ad8a4215",measurementId:"G-CB400RVGZE"};
 const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
 const $=s=>document.querySelector(s),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())},ym=()=>today().slice(0,7);
