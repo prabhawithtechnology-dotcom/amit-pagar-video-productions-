@@ -37,8 +37,9 @@ label input{width:auto}
     <form id="uf">
       <input name="name" placeholder="Name" required>
       <input name="email" type="email" placeholder="Email" required>
-      <select name="role"><option value="assistant">Assistant</option><option value="client">Client</option><option value="sub">Sub-admin</option></select>
-      <select name="dept"><option value="video">Video</option><option value="design">Design</option><option value="video,design">Both (sub-admin only)</option></select>
+      <select name="role"><option value="assistant">Assistant</option><option value="client">Client</option><option value="sub">Sub-admin</option><option value="student">Student</option></select>
+      <select name="dept"><option value="video">Video</option><option value="design">Design</option><option value="marketing">Marketing</option><option value="video,design">Both (sub-admin only)</option></select>
+      <select name="batch"><option value="">Select batch (for student)</option></select>
       <input name="phone" type="tel" placeholder="Phone">
       <select name="cid"><option value="">Select client (for client login)</option></select>
       <button>Create user</button>
@@ -50,6 +51,7 @@ label input{width:auto}
 </main>
 <script type="module">
 import { work } from './work.js';
+import { more } from './phase2.js';
 const cfg = {apiKey:"AIzaSyDHfTrJsYGUThbyagdeawnTZn8ANiE9NiA",authDomain:"amit-pagar.firebaseapp.com",projectId:"amit-pagar",storageBucket:"amit-pagar.firebasestorage.app",messagingSenderId:"524969008784",appId:"1:524969008784:web:9ba0b339ded710ad8a4215",measurementId:"G-CB400RVGZE"};
 const V = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-';
 const { initializeApp } = await import(V + 'app.js');
@@ -72,7 +74,7 @@ A.onAuthStateChanged(auth, async user => {
     if (admin.exists()) me = { role: 'admin', name: user.displayName || user.email };
     else {
       me = (await F.getDoc(F.doc(db, 'users', user.uid))).data();
-      if (!me || me.active !== true || !['assistant', 'client', 'sub'].includes(me.role)) {
+      if (!me || me.active !== true || !['assistant', 'client', 'sub', 'student'].includes(me.role)) {
         await A.signOut(auth); return say('This account has no access. Contact the admin.');
       }
     }
@@ -82,6 +84,7 @@ A.onAuthStateChanged(auth, async user => {
     $('#admin').hidden = me.role !== 'admin';
     if (me.role === 'admin') { await clients(); await list(); }
     $('#work').replaceChildren(); await work(F, db, me, user.uid, $('#work'));
+    await more(F, db, me, user.uid, $('#work'));
   } catch (e) { say('Error: ' + e.code); }
 });
 
@@ -92,6 +95,8 @@ async function clients() {
 }
 
 async function list() {
+  const bs = await F.getDocs(F.collection(db, 'batches'));
+  $('#uf').elements.batch.replaceChildren(new Option('Select batch (for student)', ''), ...bs.docs.map(d => new Option(d.data().name, d.id)));
   const snap = await F.getDocs(F.collection(db, 'users'));
   $('#list').replaceChildren(...snap.docs.map(d => {
     const u = d.data(), row = el('div', `${u.name} · ${u.role} · ${u.active ? 'Active' : 'Inactive'}`);
@@ -126,7 +131,8 @@ $('#uf').onsubmit = async e => {
   const form = e.target, f = new FormData(form), btn = form.querySelector('button');
   const role = f.get('role'), cid = f.get('cid'), email = f.get('email').trim();
   if (role === 'client' && !cid) return say('Select a client.');
-  const dept = f.get('dept');
+  const dept = f.get('dept'), batch = f.get('batch');
+  if (role === 'student' && !batch) return say('Select a batch.');
   if (role === 'assistant' && dept.includes(',')) return say('Select one department.');
   if (role === 'sub' && (await F.getDocs(F.query(F.collection(db, 'users'), F.where('role', '==', 'sub'), F.where('active', '==', true)))).size >= 3) return say('Only 3 sub-admins are allowed.');
   btn.disabled = true; say('Creating…');
@@ -138,6 +144,7 @@ $('#uf').onsubmit = async e => {
       name: f.get('name').trim(), email, role, active: true, joined,
       ...(role === 'client' ? { cid } : { phone: f.get('phone') }),
       ...(role === 'assistant' ? { dept } : {}),
+      ...(role === 'student' ? { batch } : {}),
       ...(role === 'sub' ? { depts: dept.split(',') } : {})
     });
   } catch (err) {

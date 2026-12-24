@@ -1,7 +1,7 @@
 const TYPES=['Poster','Banner','Thumbnail','Logo','Social Creative','Ad Design','Video'];
 export async function work(F,db,me,uid,box){
   const admin=me.role==='admin', sub=me.role==='sub', boss=admin||sub;
-  if(me.role==='client')return;
+  if(me.role==='client'||me.role==='student')return;
   const h=(t,x='')=>Object.assign(document.createElement(t),{textContent:x});
   const inp=(ph,type='text')=>Object.assign(h('input'),{placeholder:ph,type});
   const sel=list=>{const s=h('select');s.append(...list.map(([v,t])=>new Option(t,v)));return s};
@@ -12,7 +12,7 @@ export async function work(F,db,me,uid,box){
   const redo=()=>{box.replaceChildren();return work(F,db,me,uid,box)};
 
   // Tasks
-  const depts=admin?['video','design']:me.depts||[];
+  const depts=admin?['video','design','marketing']:me.depts||[];
   if(boss&&depts.length){
     const people=await all(admin?F.query(col('users'),where('role','==','assistant')):F.query(col('users'),where('role','==','assistant'),where('dept','in',depts)));
     const c=card('Assign task'), title=inp('Title'), client=inp('Client / project'), due=inp('Deadline','date'), ref=inp('Reference link','url');
