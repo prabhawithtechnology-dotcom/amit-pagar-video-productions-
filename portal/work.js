@@ -30,7 +30,7 @@ export async function work(F,db,me,uid,box){
   const tc=card('Tasks ('+tasks.length+')');
   for(const t of tasks){
     const d=h('div');d.className='row';
-    d.append(h('b',t.title+' · '+t.status),h('div',[t.type,t.client,t.uname,t.prio,t.due].filter(Boolean).join(' · ')));
+    d.append(h('b','#'+t.id.slice(0,6).toUpperCase()+' · '+t.title+' · '+t.status),h('div',[t.type,t.client,t.uname,t.prio,t.due].filter(Boolean).join(' · ')));
     for(const [label,url] of [['Reference',t.ref],['Final design',t.final]])
       if(/^https?:/.test(url)){const a=h('a',label+' ');a.href=url;a.target='_blank';a.rel='noopener';d.append(a)}
     const det=h('details');det.append(h('summary','History'),...t.history.map(x=>h('div',new Date(x.at).toLocaleString()+' · '+x.s+' · '+x.by+(x.note?' · '+x.note:''))));d.append(det);

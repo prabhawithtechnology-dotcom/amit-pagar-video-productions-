@@ -15,6 +15,7 @@ input,select,button{box-sizing:border-box;width:100%;padding:11px;margin:5px 0;b
 button{background:#0875C9;color:#fff;border:0}
 label input{width:auto}
 [hidden]{display:none}
+@media print{button,input,select,form,#list{display:none}}
 </style>
 </head>
 <body>
@@ -52,6 +53,7 @@ label input{width:auto}
 <script type="module">
 import { work } from './work.js';
 import { more } from './phase2.js';
+import { dash } from './dashboard.js';
 const cfg = {apiKey:"AIzaSyDHfTrJsYGUThbyagdeawnTZn8ANiE9NiA",authDomain:"amit-pagar.firebaseapp.com",projectId:"amit-pagar",storageBucket:"amit-pagar.firebasestorage.app",messagingSenderId:"524969008784",appId:"1:524969008784:web:9ba0b339ded710ad8a4215",measurementId:"G-CB400RVGZE"};
 const V = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-';
 const { initializeApp } = await import(V + 'app.js');
@@ -83,7 +85,8 @@ A.onAuthStateChanged(auth, async user => {
     $('#role').textContent = me.role;
     $('#admin').hidden = me.role !== 'admin';
     if (me.role === 'admin') { await clients(); await list(); }
-    $('#work').replaceChildren(); await work(F, db, me, user.uid, $('#work'));
+    $('#work').replaceChildren(); await dash(F, db, me, $('#work'));
+    await work(F, db, me, user.uid, $('#work'));
     await more(F, db, me, user.uid, $('#work'));
   } catch (e) { say('Error: ' + e.code); }
 });
