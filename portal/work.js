@@ -1,7 +1,7 @@
 const TYPES=['Poster','Banner','Thumbnail','Logo','Social Creative','Ad Design','Reel','Promotional Video','Educational Video','Advertisement','YouTube Video'];
 export async function work(F,db,me,uid,box){
   const admin=me.role==='admin', sub=me.role==='sub', boss=admin||sub;
-  if(me.role==='client'||me.role==='student')return;
+  if(['client','student','faculty'].includes(me.role))return;
   const h=(t,x='')=>Object.assign(document.createElement(t),{textContent:x});
   const inp=(ph,type='text')=>Object.assign(h('input'),{placeholder:ph,type});
   const sel=list=>{const s=h('select');s.append(...list.map(([v,t])=>new Option(t,v)));return s};

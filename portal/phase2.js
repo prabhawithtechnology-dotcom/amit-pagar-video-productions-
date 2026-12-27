@@ -1,7 +1,7 @@
 export async function more(F,db,me,uid,box){
-  const admin=me.role==='admin', student=me.role==='student';
+  const admin=me.role==='admin', student=me.role==='student', fac=me.role==='faculty';
   const mkt=admin||(me.role==='sub'&&me.depts?.includes('marketing'))||(me.role==='assistant'&&me.dept==='marketing');
-  if(!mkt&&!student)return;
+  if(!mkt&&!student&&!fac)return;
   const boss=admin||me.role==='sub';
   const h=(t,x='')=>Object.assign(document.createElement(t),{textContent:x});
   const P=['Instagram','Facebook','YouTube','LinkedIn','X','Other'];
@@ -17,21 +17,22 @@ export async function more(F,db,me,uid,box){
     announcements:['Announcements','Batch:B,Message'],
     assignments:['Assignments','Batch:B,Title,Details,Deadline:date,Link']
   };
-  const names=student?['announcements','lessons','assignments']:[...(mkt?['dailyWork','posts','campaigns','inquiries']:[]),...(admin?['onboarding','courses','batches','lessons','announcements','assignments']:[])];
+  const names=student||fac?['announcements','lessons','assignments']:[...(mkt?['dailyWork','posts','campaigns','inquiries']:[]),...(admin?['onboarding','courses','batches','lessons','announcements','assignments']:[])];
   const get=async(n,...w)=>(await F.getDocs(w.length?F.query(F.collection(db,n),...w):F.collection(db,n))).docs.map(d=>({id:d.id,...d.data()}));
-  const batches=admin?await get('batches'):[];
+  const batches=admin?await get('batches'):fac?[{id:me.batch,name:'My batch'}]:[];
   const root=h('div');box.append(root);
   const pick=h('select');pick.append(...names.map(n=>new Option(M[n][0],n)));
   const view=h('div');root.append(pick,view);
   const btn=(t,fn)=>{const b=h('button',t);b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){alert(e.message)}b.disabled=false};return b};
   const show=async()=>{
     const n=pick.value,[title,spec,states]=M[n];
-    const rows=await get(n,...(student?[F.where('batch','==',me.batch)]:n==='dailyWork'&&!boss?[F.where('uid','==',uid)]:[]));
-    const subs=n==='assignments'?await get('submissions',...(student?[F.where('uid','==',uid)]:[])):[];
+    const rows=await get(n,...(student||fac?[F.where('batch','==',me.batch)]:n==='dailyWork'&&!boss?[F.where('uid','==',uid)]:[]));
+    const subs=n==='assignments'?await get('submissions',...(student?[F.where('uid','==',uid)]:fac?[F.where('batch','==',me.batch)]:[])):[];
     view.replaceChildren(h('h3',title+' ('+rows.length+')'));
     const fields=spec.split(',').map(s=>{const[l,t='text']=s.split(':');return{l,t,k:l.toLowerCase().replace(/[^a-z]+/g,'_')}});
+    let els=[],editing=null;
     if(!student){
-      const els=fields.map(f=>{
+      els=fields.map(f=>{
         let e;
         if(f.t==='P'||f.t==='B'){e=h('select');e.append(...(f.t==='P'?P.map(p=>new Option(p)):batches.map(b=>new Option(b.name,b.id))))}
         else{e=Object.assign(h('input'),{type:f.t})}
@@ -39,7 +40,9 @@ export async function more(F,db,me,uid,box){
       });
       view.append(btn('Save',async()=>{
         if(!els[0].value)throw Error(fields[0].l+' is required');
-        await F.addDoc(F.collection(db,n),{...Object.fromEntries(fields.map((f,i)=>[f.k,els[i].value])),uid,by:me.name,at:Date.now(),status:states?.[0]||'',history:[]});
+        const data=Object.fromEntries(fields.map((f,i)=>[f.k,els[i].value]));
+        if(editing){await F.updateDoc(F.doc(db,n,editing),{...data,editedBy:me.name,editedAt:Date.now()});return show()}
+        await F.addDoc(F.collection(db,n),{...data,uid,by:me.name,at:Date.now(),status:states?.[0]||'',history:[]});
         await show();
       }));
     }
@@ -49,6 +52,9 @@ export async function more(F,db,me,uid,box){
       const a=h('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=n+'.csv';a.click();
     }));
     if(student&&n==='assignments'){const done=subs.filter(x=>x.status==='Approved').length;view.append(h('b','Progress: '+done+' / '+rows.length+' approved ('+(rows.length?Math.round(done/rows.length*100):0)+'%)'))}
+    const find=Object.assign(h('input'),{type:'search',placeholder:'Search'});
+    find.oninput=()=>view.querySelectorAll('.row').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(find.value.toLowerCase()));
+    view.append(find);
     for(const r of rows){
       const d=h('div');d.className='row';
       for(const f of fields)if(r[f.k]&&f.t!=='B')d.append(h('div',f.l+': '+r[f.k]));
@@ -60,7 +66,7 @@ export async function more(F,db,me,uid,box){
       for(const x of subs.filter(x=>x.aid===r.id)){
         d.append(h('div',x.name+' · '+x.status+' · '+x.link+(x.feedback?' · '+x.feedback:'')));
         d.append(...x.history.map(y=>h('small',new Date(y.at).toLocaleDateString()+' '+y.s+' '+y.link+' | ')));
-        if(admin&&x.status==='Submitted'){
+        if((admin||fac)&&x.status==='Submitted'){
           const fb=Object.assign(h('input'),{placeholder:'Feedback'});d.append(fb);
           for(const st of ['Approved','Corrections'])d.append(btn(st,async()=>{await F.updateDoc(F.doc(db,'submissions',x.id),{status:st,feedback:fb.value});await show()}));
         }
@@ -76,6 +82,7 @@ export async function more(F,db,me,uid,box){
           await show();
         }));
       }
+      if(boss||fac)d.append(btn('Edit',async()=>{editing=r.id;fields.forEach((f,i)=>els[i].value=r[f.k]||'');els[0].scrollIntoView()}));
       view.append(d);
     }
   };
