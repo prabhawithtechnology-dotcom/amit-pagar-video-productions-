@@ -1,4 +1,4 @@
-const TYPES=['Poster','Banner','Thumbnail','Logo','Social Creative','Ad Design','Video'];
+const TYPES=['Poster','Banner','Thumbnail','Logo','Social Creative','Ad Design','Reel','Promotional Video','Educational Video','Advertisement','YouTube Video'];
 export async function work(F,db,me,uid,box){
   const admin=me.role==='admin', sub=me.role==='sub', boss=admin||sub;
   if(me.role==='client'||me.role==='student')return;
@@ -15,14 +15,14 @@ export async function work(F,db,me,uid,box){
   const depts=admin?['video','design','marketing']:me.depts||[];
   if(boss&&depts.length){
     const people=await all(admin?F.query(col('users'),where('role','==','assistant')):F.query(col('users'),where('role','==','assistant'),where('dept','in',depts)));
-    const c=card('Assign task'), title=inp('Title'), client=inp('Client / project'), due=inp('Deadline','date'), ref=inp('Reference link','url');
+    const c=card('Assign task'), title=inp('Title'), client=inp('Client / project'), due=inp('Deadline','date'), ref=inp('Reference / attachment link','url'), info=inp('Description');
     const dept=sel(depts.map(d=>[d,d])), type=sel(TYPES.map(t=>[t,t])), prio=sel(['High','Medium','Low'].map(t=>[t,t]));
     const who=sel(people.filter(p=>p.active).map(p=>[p.id,p.name+' ('+(p.dept||'video')+')']));
-    c.append(title,client,dept,type,who,prio,due,ref,btn('Assign',async()=>{
+    c.append(title,info,client,dept,type,who,prio,due,ref,btn('Assign',async()=>{
       const p=people.find(x=>x.id===who.value);
       if(!title.value||!p)throw Error('Title and employee are required');
       if((p.dept||'video')!==dept.value)throw Error('Employee is not in this department');
-      await F.addDoc(col('tasks'),{title:title.value,client:client.value,dept:dept.value,type:type.value,prio:prio.value,due:due.value,ref:ref.value,final:'',uid:p.id,uname:p.name,by:me.name,status:'Assigned',history:[{s:'Assigned',by:me.name,at:Date.now(),note:''}]});
+      await F.addDoc(col('tasks'),{title:title.value,info:info.value,client:client.value,dept:dept.value,type:type.value,prio:prio.value,due:due.value,ref:ref.value,final:'',uid:p.id,uname:p.name,by:me.name,status:'Assigned',history:[{s:'Assigned',by:me.name,at:Date.now(),note:''}]});
       await redo();
     }));
   }
@@ -30,7 +30,7 @@ export async function work(F,db,me,uid,box){
   const tc=card('Tasks ('+tasks.length+')');
   for(const t of tasks){
     const d=h('div');d.className='row';
-    d.append(h('b','#'+t.id.slice(0,6).toUpperCase()+' · '+t.title+' · '+t.status),h('div',[t.type,t.client,t.uname,t.prio,t.due].filter(Boolean).join(' · ')));
+    d.append(h('b','#'+t.id.slice(0,6).toUpperCase()+' · '+t.title+' · '+t.status),h('div',[t.info,t.type,t.client,t.uname,t.prio,t.due].filter(Boolean).join(' · ')));
     for(const [label,url] of [['Reference',t.ref],['Final design',t.final]])
       if(/^https?:/.test(url)){const a=h('a',label+' ');a.href=url;a.target='_blank';a.rel='noopener';d.append(a)}
     const det=h('details');det.append(h('summary','History'),...t.history.map(x=>h('div',new Date(x.at).toLocaleString()+' · '+x.s+' · '+x.by+(x.note?' · '+x.note:''))));d.append(det);
@@ -42,10 +42,18 @@ export async function work(F,db,me,uid,box){
         d.append(link,btn('Submit',()=>{if(!/^https?:/.test(link.value))throw Error('Paste a link');return move(t.status==='In Progress'?'Submitted':'Resubmitted',{final:link.value})}));
       }
     }
-    if(boss&&['Submitted','Resubmitted'].includes(t.status)){
+    if(boss&&['Submitted','Resubmitted'].includes(t.status))d.append(btn('Start review',()=>move('Under Review')));
+    if(boss&&['Submitted','Resubmitted','Under Review'].includes(t.status)){
       const note=inp('Changes needed');
       d.append(btn('Approve',()=>move('Approved')),note,btn('Request changes',()=>{if(!note.value)throw Error('Write the changes');return move('Changes Requested',{},note.value)}));
     }
+    if(admin&&t.status==='Approved'&&!t.sent)d.append(btn('Send to Marketing',async()=>{
+      const entry={s:'Sent to Marketing',by:me.name,at:Date.now(),note:''};
+      const batch=F.writeBatch(db);
+      batch.set(F.doc(db,'posts',t.id),{client:t.client,platform:'',content_type:t.type,caption:t.title,link:t.final,uid,by:me.name,at:Date.now(),status:'Draft',history:[entry]});
+      batch.update(F.doc(db,'tasks',t.id),{sent:true,history:F.arrayUnion(entry)});
+      await batch.commit();await redo();
+    }));
     tc.append(d);
   }
 

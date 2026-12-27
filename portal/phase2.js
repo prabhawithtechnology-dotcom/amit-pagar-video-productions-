@@ -6,6 +6,7 @@ export async function more(F,db,me,uid,box){
   const h=(t,x='')=>Object.assign(document.createElement(t),{textContent:x});
   const P=['Instagram','Facebook','YouTube','LinkedIn','X','Other'];
   const M={
+    onboarding:['Client onboarding','Client,Brand,Contact:tel,Assigned editor,Start:date,Deadline:date,Monthly videos:number,Requirements,Video references,Brand guidelines,Logo and assets link,Content strategy,Deliverables',['New','In Progress','Completed']],
     dailyWork:['Daily work','Date:date,Client,Task,Completed,Pending,Hours:number,Link',['Open','Done']],
     posts:['Social posts','Client,Platform:P,Content type,Caption,Hashtags,Link,Upload date:date,Upload time:time',['Draft','Scheduled','Published']],
     campaigns:['Ad campaigns','Client,Campaign,Platform:P,Objective,Reason,Audience,Start:date,End:date,Budget:number,Spent:number,Approved by,Ad link,Attachment link,Performance',['Planned','Active','Paused','Completed']],
@@ -16,7 +17,7 @@ export async function more(F,db,me,uid,box){
     announcements:['Announcements','Batch:B,Message'],
     assignments:['Assignments','Batch:B,Title,Details,Deadline:date,Link']
   };
-  const names=student?['announcements','lessons','assignments']:[...(mkt?['dailyWork','posts','campaigns','inquiries']:[]),...(admin?['courses','batches','lessons','announcements','assignments']:[])];
+  const names=student?['announcements','lessons','assignments']:[...(mkt?['dailyWork','posts','campaigns','inquiries']:[]),...(admin?['onboarding','courses','batches','lessons','announcements','assignments']:[])];
   const get=async(n,...w)=>(await F.getDocs(w.length?F.query(F.collection(db,n),...w):F.collection(db,n))).docs.map(d=>({id:d.id,...d.data()}));
   const batches=admin?await get('batches'):[];
   const root=h('div');box.append(root);
@@ -47,6 +48,7 @@ export async function more(F,db,me,uid,box){
       const csv=[[...fields.map(f=>f.l),'Status','By'],...rows.map(r=>[...fields.map(f=>r[f.k]),r.status,r.by])].map(r=>r.map(cell).join(',')).join('\n');
       const a=h('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=n+'.csv';a.click();
     }));
+    if(student&&n==='assignments'){const done=subs.filter(x=>x.status==='Approved').length;view.append(h('b','Progress: '+done+' / '+rows.length+' approved ('+(rows.length?Math.round(done/rows.length*100):0)+'%)'))}
     for(const r of rows){
       const d=h('div');d.className='row';
       for(const f of fields)if(r[f.k]&&f.t!=='B')d.append(h('div',f.l+': '+r[f.k]));

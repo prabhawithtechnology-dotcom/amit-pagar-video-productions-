@@ -8,7 +8,7 @@ export async function dash(F,db,me,box){
   const present=staff.filter(u=>D.attendance.some(a=>a.uid===u.id&&a.date===today)).length;
   const count=(list,fn)=>list.filter(fn).length;
   const stats=[['Employees',staff.length],['Present today',present],['Not logged in today',staff.length-present],['Clients',D.clients.length],['Projects',D.projects.length],
-    ['Pending tasks',count(D.tasks,t=>t.status!=='Approved')],['Awaiting approval',count(D.tasks,t=>['Submitted','Resubmitted'].includes(t.status))],['Completed tasks',count(D.tasks,t=>t.status==='Approved')],
+    ['Pending tasks',count(D.tasks,t=>t.status!=='Approved')],['Awaiting approval',count(D.tasks,t=>['Submitted','Resubmitted','Under Review'].includes(t.status))],['Completed tasks',count(D.tasks,t=>t.status==='Approved')],
     ['Upcoming batches',count(D.batches,b=>b.status==='Upcoming')],['Active students',count(D.users,u=>u.role==='student'&&u.active)],
     ['Posts this month',count(D.posts,p=>p.status==='Published'&&(p.upload_date||'').startsWith(month))],['Published reels',count(D.reels,r=>r.st==='Published')],
     ['Active campaigns',count(D.campaigns,c=>c.status==='Active')],['Inquiries',D.inquiries.length],['Converted',count(D.inquiries,i=>i.status==='Converted')]];
