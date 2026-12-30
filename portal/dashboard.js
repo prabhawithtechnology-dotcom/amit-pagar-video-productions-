@@ -14,7 +14,7 @@ export async function dash(F,db,me,box){
     ['Active campaigns',count(D.campaigns,c=>c.status==='Active')],['Inquiries',D.inquiries.length],['Converted',count(D.inquiries,i=>i.status==='Converted')]];
   const card=t=>{const s=h('section');s.append(h('h3',t));box.append(s);return s};
   const c=card('Dashboard'), max=Math.max(1,...stats.map(s=>s[1]));
-  for(const [k,v] of stats){const bar=h('div');bar.style.cssText=`height:6px;border-radius:3px;background:#0875C9;width:${v/max*100}%`;c.append(h('div',k+': '+v),bar)}
+  for(const [k,v] of stats){const bar=h('div');bar.style.cssText=`height:6px;border-radius:3px;background:#E6A800;width:${v/max*100}%`;c.append(h('div',k+': '+v),bar)}
 
   const table=(title,head,rows)=>{
     const s=card(title), wrap=h('div'), t=h('table');wrap.style.overflowX='auto';t.style.cssText='width:100%;text-align:left';

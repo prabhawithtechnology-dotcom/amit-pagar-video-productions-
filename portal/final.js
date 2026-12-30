@@ -1,5 +1,5 @@
 export async function extras(F,db,me,uid,box){
-  const admin=me.role==='admin', sub=me.role==='sub', depts=me.depts||[];
+  const admin=me.role==='admin', sub=me.role==='sub', depts=me.perms?.includes('tasks')?me.depts||[]:[];
   if(!admin&&!sub&&me.role!=='assistant')return;
   const h=(t,x='')=>Object.assign(document.createElement(t),{textContent:x});
   const get=async(n,...w)=>(await F.getDocs(w.length?F.query(F.collection(db,n),...w):F.collection(db,n))).docs.map(d=>d.data());
@@ -16,7 +16,7 @@ export async function extras(F,db,me,uid,box){
     if(t.uid===uid&&t.status==='Assigned')alerts.push('New task: '+t.title);
     if(t.uid===uid&&t.status==='Changes Requested')alerts.push('Changes requested: '+t.title);
   }
-  if(admin||(sub&&depts.includes('marketing'))||me.dept==='marketing'){
+  if(admin||(sub&&me.perms?.includes('inquiries'))||['marketing','telecaller'].includes(me.dept)){
     for(const i of await get('inquiries'))
       if(i.follow_up&&i.follow_up<=today&&!['Converted','Not Interested'].includes(i.status))alerts.push('Follow-up: '+i.name+' ('+i.follow_up+')');
   }

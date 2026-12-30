@@ -1,7 +1,10 @@
 export async function more(F,db,me,uid,box){
   const admin=me.role==='admin', student=me.role==='student', fac=me.role==='faculty';
-  const mkt=admin||(me.role==='sub'&&me.depts?.includes('marketing'))||(me.role==='assistant'&&me.dept==='marketing');
-  if(!mkt&&!student&&!fac)return;
+  const can=p=>me.role==='sub'&&!!me.perms?.includes(p);
+  const lms=admin||can('lms');
+  const mkt=admin||(me.role==='assistant'&&me.dept==='marketing');
+  const tele=me.role==='assistant'&&me.dept==='telecaller';
+  if(!mkt&&!student&&!fac&&!tele&&me.role!=='sub')return;
   const boss=admin||me.role==='sub';
   const h=(t,x='')=>Object.assign(document.createElement(t),{textContent:x});
   const P=['Instagram','Facebook','YouTube','LinkedIn','X','Other'];
@@ -17,9 +20,12 @@ export async function more(F,db,me,uid,box){
     announcements:['Announcements','Batch:B,Message'],
     assignments:['Assignments','Batch:B,Title,Details,Deadline:date,Link']
   };
-  const names=student||fac?['announcements','lessons','assignments']:[...(mkt?['dailyWork','posts','campaigns','inquiries']:[]),...(admin?['onboarding','courses','batches','lessons','announcements','assignments']:[])];
+  let names=tele?['inquiries']:student||fac?['announcements','lessons','assignments']:[...(mkt?['dailyWork','posts','campaigns','inquiries']:[]),...(admin?['onboarding','courses','batches','lessons','announcements','assignments']:[])];
+  const LMS=['courses','batches','lessons','announcements','assignments'];
+  if(me.role==='sub')names=[...['onboarding','dailyWork','posts','campaigns','inquiries'].filter(can),...(can('lms')?LMS:[])];
+  if(!names.length)return;
   const get=async(n,...w)=>(await F.getDocs(w.length?F.query(F.collection(db,n),...w):F.collection(db,n))).docs.map(d=>({id:d.id,...d.data()}));
-  const batches=admin?await get('batches'):fac?[{id:me.batch,name:'My batch'}]:[];
+  const batches=lms?await get('batches'):fac?[{id:me.batch,name:'My batch'}]:[];
   const root=h('div');box.append(root);
   const pick=h('select');pick.append(...names.map(n=>new Option(M[n][0],n)));
   const view=h('div');root.append(pick,view);
@@ -66,7 +72,7 @@ export async function more(F,db,me,uid,box){
       for(const x of subs.filter(x=>x.aid===r.id)){
         d.append(h('div',x.name+' · '+x.status+' · '+x.link+(x.feedback?' · '+x.feedback:'')));
         d.append(...x.history.map(y=>h('small',new Date(y.at).toLocaleDateString()+' '+y.s+' '+y.link+' | ')));
-        if((admin||fac)&&x.status==='Submitted'){
+        if((lms||fac)&&x.status==='Submitted'){
           const fb=Object.assign(h('input'),{placeholder:'Feedback'});d.append(fb);
           for(const st of ['Approved','Corrections'])d.append(btn(st,async()=>{await F.updateDoc(F.doc(db,'submissions',x.id),{status:st,feedback:fb.value});await show()}));
         }

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Production Desk · Users</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap">
 <style>
 :root{--bg:#F5F8FC;--card:#fff;--tx:#082B59;--br:#d5dfec;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--bg:#07172e;--card:#0e2445;--tx:#eaf2ff;--br:#24406a}}
@@ -18,6 +19,20 @@ label input{width:auto}
 :root[data-theme=dark]{--bg:#07172e;--card:#0e2445;--tx:#eaf2ff;--br:#24406a;color-scheme:dark}
 [hidden]{display:none}
 @media print{button,input,select,form,#list{display:none}}
+:root{--bg:#FFF9E6;--card:#FFFFFF;--tx:#14204A;--br:#F0E2B0;--a:#1E3A8A;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0A1030;--card:#141C47;--tx:#FFF6D8;--br:#33407A;--a:#FFD24A;color-scheme:dark}}
+:root[data-theme=light]{--bg:#FFF9E6;--card:#FFFFFF;--tx:#14204A;--br:#F0E2B0;--a:#1E3A8A;color-scheme:light}
+:root[data-theme=dark]{--bg:#0A1030;--card:#141C47;--tx:#FFF6D8;--br:#33407A;--a:#FFD24A;color-scheme:dark}
+body{font-family:Poppins,"Noto Sans Devanagari",system-ui,sans-serif;line-height:1.55}
+body{background:var(--bg);color:var(--tx)}
+h2{background:linear-gradient(120deg,#14286B,#2544B0);color:#fff;padding:14px 16px;border-radius:14px;border-bottom:3px solid #F5B700}
+h3,a,summary,legend{color:var(--a)}
+section,.row{border-radius:16px;box-shadow:0 6px 20px #14286B14}
+input,select,button,fieldset{border-radius:10px}fieldset{border:1px solid var(--br)}
+button{background:linear-gradient(135deg,#FFD24A,#E6A800);color:#14204A;border:0;font-weight:600}
+input,select{background:var(--card);color:var(--tx)}input::placeholder{color:var(--tx);opacity:.6}
+th,td{padding:7px;border-bottom:1px solid var(--br)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #F5B700}
 </style>
 </head>
 <body>
@@ -41,8 +56,8 @@ label input{width:auto}
     <form id="uf">
       <input name="name" placeholder="Name" required>
       <input name="email" type="email" placeholder="Email" required>
-      <select name="role"><option value="assistant">Assistant</option><option value="client">Client</option><option value="sub">Sub-admin</option><option value="student">Student</option><option value="faculty">Faculty</option></select>
-      <select name="dept"><option value="video">Video</option><option value="design">Design</option><option value="marketing">Marketing</option><option value="video,design">Both (sub-admin only)</option></select>
+      <select name="role"><option value="assistant">Assistant</option><option value="sub">Sub-admin</option><option value="student">Student</option><option value="faculty">Tutor</option></select>
+      <select name="dept"><option value="video">Video</option><option value="design">Design</option><option value="marketing">Digital Marketing</option><option value="telecaller">Telecaller</option><option value="video,design">Both (sub-admin only)</option></select>
       <select name="batch"><option value="">Select batch (for student)</option></select>
       <input name="phone" type="tel" placeholder="Phone">
       <select name="cid"><option value="">Select client (for client login)</option></select>
@@ -70,6 +85,20 @@ const $ = s => document.querySelector(s);
 const say = t => $('#msg').textContent = t;
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
 let me;
+const PERMS = { tasks: 'Tasks (own departments)', attendance: 'Attendance report', onboarding: 'Client onboarding', dailyWork: 'Daily work', posts: 'Social posts', campaigns: 'Ad campaigns', inquiries: 'Inquiries & calls', lms: 'Courses & students' };
+const boxes = picked => {
+  const set = el('fieldset', ''); set.append(el('legend', 'Sub-admin permissions'));
+  for (const [key, text] of Object.entries(PERMS)) {
+    const label = el('label', ''), box = Object.assign(el('input', ''), { type: 'checkbox', value: key, checked: picked.includes(key) });
+    label.style.display = 'block'; label.append(box, ' ' + text); set.append(label);
+  }
+  return set;
+};
+const ticked = set => [...set.querySelectorAll('input:checked')].map(i => i.value);
+const newPerms = boxes([]);
+document.querySelector('#uf button').before(newPerms);
+const title = { tutor: 'Tutor Login', marketing: 'Digital Marketing Login', telecaller: 'Telecaller Department Login' }[new URLSearchParams(location.search).get('login')];
+if (title) document.querySelector('h2').textContent = title;
 const root = document.documentElement;
 try { root.dataset.theme = localStorage.getItem('pd-theme') || ''; } catch {}
 $('#theme').onclick = () => {
@@ -87,7 +116,7 @@ A.onAuthStateChanged(auth, async user => {
     if (admin.exists()) me = { role: 'admin', name: user.displayName || user.email };
     else {
       me = (await F.getDoc(F.doc(db, 'users', user.uid))).data();
-      if (!me || me.active !== true || !['assistant', 'client', 'sub', 'student', 'faculty'].includes(me.role)) {
+      if (!me || me.active !== true || !['assistant', 'sub', 'student', 'faculty'].includes(me.role)) {
         await A.signOut(auth); return say('This account has no access. Contact the admin.');
       }
     }
@@ -122,6 +151,14 @@ async function list() {
       catch (e) { say('Error: ' + e.code); }
     };
     row.append(b);
+    if (u.role === 'sub') {
+      const set = boxes(u.perms || []), save = el('button', 'Save permissions');
+      save.onclick = async () => {
+        try { await F.updateDoc(d.ref, { perms: ticked(set) }); say('Permissions saved.'); await list(); }
+        catch (e) { say('Error: ' + e.code); }
+      };
+      row.append(set, save);
+    }
     return row;
   }));
 }
@@ -160,7 +197,7 @@ $('#uf').onsubmit = async e => {
       ...(role === 'client' ? { cid } : { phone: f.get('phone') }),
       ...(role === 'assistant' ? { dept } : {}),
       ...(['student', 'faculty'].includes(role) ? { batch } : {}),
-      ...(role === 'sub' ? { depts: dept.split(',') } : {})
+      ...(role === 'sub' ? { depts: dept.split(','), perms: ticked(newPerms) } : {})
     });
   } catch (err) {
     if (created) await A.deleteUser(created).catch(() => {});

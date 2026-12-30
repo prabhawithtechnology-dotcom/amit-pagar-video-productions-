@@ -12,7 +12,7 @@ export async function work(F,db,me,uid,box){
   const redo=()=>{box.replaceChildren();return work(F,db,me,uid,box)};
 
   // Tasks
-  const depts=admin?['video','design','marketing']:me.depts||[];
+  const depts=admin?['video','design','marketing']:me.perms?.includes('tasks')?me.depts||[]:[];
   if(boss&&depts.length){
     const people=await all(admin?F.query(col('users'),where('role','==','assistant')):F.query(col('users'),where('role','==','assistant'),where('dept','in',depts)));
     const c=card('Assign task'), title=inp('Title'), client=inp('Client / project'), due=inp('Deadline','date'), ref=inp('Reference / attachment link','url'), info=inp('Description');
@@ -58,14 +58,14 @@ export async function work(F,db,me,uid,box){
   }
 
   // Attendance
-  if(sub)return;
+  if(sub&&!me.perms?.includes('attendance'))return;
   const cfg=(await F.getDoc(F.doc(db,'settings','attendance'))).data()||{full:8,half:4};
   const ac=card('Monthly attendance'), month=inp('Month','month'), out=h('div');
   const local=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
   month.value=local(new Date()).slice(0,7);ac.append(month,out);
-  const mine=n=>all(admin?col(n):F.query(col(n),where('uid','==',uid)));
+  const mine=n=>all(boss?col(n):F.query(col(n),where('uid','==',uid)));
   const [att,leaves]=await Promise.all([mine('attendance'),mine('leaves')]);
-  const people=admin?await all(F.query(col('users'),where('role','==','assistant'))):[{id:uid,name:me.name,joined:me.joined}];
+  const people=boss?await all(F.query(col('users'),where('role','==','assistant'))):[{id:uid,name:me.name,joined:me.joined}];
   let rows=[];
   const show=()=>{
     const [y,m]=month.value.split('-').map(Number), today=local(new Date());
